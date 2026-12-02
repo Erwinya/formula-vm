@@ -20,6 +20,18 @@ bool near(double a, double b) {
     return std::fabs(a - b) < 1e-9;
 }
 
+void expect_run_error(const formulavm::Program &program,
+                      const std::string &message_fragment,
+                      const std::string &test_name) {
+    try {
+        formulavm::run(program);
+        expect(false, test_name + " did not throw");
+    } catch (const std::runtime_error &ex) {
+        expect(std::string(ex.what()).find(message_fragment) != std::string::npos,
+               test_name + " reported: " + ex.what());
+    }
+}
+
 }  // namespace
 
 int main() {
@@ -77,6 +89,29 @@ int main() {
             threw = true;
         }
         expect(threw, "syntax error throws");
+    }
+    {
+        formulavm::Program program;
+        program.code.push_back({formulavm::Op::LoadConst, 1.0, ""});
+        expect_run_error(program, "missing Halt", "missing Halt rejected");
+    }
+    {
+        formulavm::Program program;
+        program.code.push_back(
+            {static_cast<formulavm::Op>(255), 0.0, ""});
+        expect_run_error(program, "unknown opcode", "unknown opcode rejected");
+    }
+    {
+        formulavm::Program program;
+        program.code.push_back({formulavm::Op::LoadVar, 0.0, ""});
+        expect_run_error(program, "requires a variable name",
+                         "empty variable operand rejected");
+    }
+    {
+        formulavm::Program program;
+        program.code.push_back({formulavm::Op::Add, 0.0, ""});
+        expect_run_error(program, "instruction 0",
+                         "underflow includes instruction index");
     }
 
     if (fails) {
