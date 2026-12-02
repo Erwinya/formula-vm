@@ -11,7 +11,7 @@ Language sketch:
 
 ## Status
 
-Library, CLI (`--file`, `--var`), unit tests, and CI.
+Library, CLI (`--file`, `--eval`, `--var`), unit tests, and Linux/Windows CI.
 
 ## Build
 
@@ -30,9 +30,14 @@ build\formula-vm.exe --file samples\demo.fvm
 Seed host variables:
 
 ```powershell
-.\build\formula-vm.exe --var rate=1.5 --var qty=10
-# then type: print rate * qty
+.\build\formula-vm.exe --eval "print rate * qty" --var rate=1.5 --var qty=10
 ```
+
+The CLI accepts one source mode:
+
+- `--file PATH` reads a program from a file.
+- `--eval SOURCE` evaluates an inline program.
+- With neither flag, source is read from standard input.
 
 ## Test
 
@@ -54,6 +59,10 @@ formulavm::Variables vars{{"rate", 1.5}, {"qty", 10.0}};
 auto result = formulavm::run(program, vars);
 // or: auto result = formulavm::evaluate("print rate * qty\n", vars);
 ```
+
+Programs assembled directly from bytecode must contain a `Halt` instruction.
+The VM rejects missing variable operands, stack underflow, unknown opcodes, and
+programs that reach the end without halting.
 
 Exit codes: `0` ok, `1` runtime/compile error, `2` usage/IO.
 

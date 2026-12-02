@@ -6,7 +6,7 @@ on:
   pull_request:
 
 jobs:
-  build:
+  linux:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -18,3 +18,17 @@ jobs:
         run: |
           out=$(./formula-vm --file samples/demo.fvm)
           test -n "$out"
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and unit tests
+        run: .\build.bat test
+      - name: Inline evaluation smoke test
+        shell: pwsh
+        run: |
+          $out = & .\build\formula-vm.exe --eval "print rate * 2" --var rate=3
+          if ($out -ne "6") {
+            throw "Expected 6, got $out"
+          }
