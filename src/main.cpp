@@ -39,12 +39,37 @@ bool parse_var(const std::string &spec, std::string &name, double &value) {
 
 int main(int argc, char **argv) {
     const char *path = nullptr;
+    const char *expression = nullptr;
     formulavm::Variables vars;
     for (int i = 1; i < argc; ++i) {
         std::string arg = argv[i];
-        if (arg == "--file" && i + 1 < argc) {
+        if (arg == "--file") {
+            if (i + 1 >= argc) {
+                std::cerr << "missing value for --file\n";
+                return 2;
+            }
+            if (path || expression) {
+                std::cerr << "--file and --eval may only be specified once and "
+                             "cannot be combined\n";
+                return 2;
+            }
             path = argv[++i];
-        } else if (arg == "--var" && i + 1 < argc) {
+        } else if (arg == "--eval") {
+            if (i + 1 >= argc) {
+                std::cerr << "missing value for --eval\n";
+                return 2;
+            }
+            if (path || expression) {
+                std::cerr << "--file and --eval may only be specified once and "
+                             "cannot be combined\n";
+                return 2;
+            }
+            expression = argv[++i];
+        } else if (arg == "--var") {
+            if (i + 1 >= argc) {
+                std::cerr << "missing value for --var\n";
+                return 2;
+            }
             std::string name;
             double value = 0.0;
             if (!parse_var(argv[++i], name, value)) {
@@ -53,8 +78,10 @@ int main(int argc, char **argv) {
             }
             vars[name] = value;
         } else if (arg == "--help" || arg == "-h") {
-            std::cout << "Usage: formula-vm [--file path] [--var NAME=VALUE]...\n"
+            std::cout << "Usage: formula-vm [--file PATH | --eval SOURCE] "
+                         "[--var NAME=VALUE]...\n"
                       << "Tiny expression VM. Statements: x = expr; print expr\n"
+                      << "Read source from stdin when --file and --eval are omitted.\n"
                       << "Seed variables with repeatable --var flags.\n";
             return 0;
         } else {
@@ -65,7 +92,9 @@ int main(int argc, char **argv) {
 
     try {
         std::string source;
-        if (path) {
+        if (expression) {
+            source = expression;
+        } else if (path) {
             std::ifstream in(path);
             if (!in) {
                 std::cerr << "cannot open " << path << '\n';
