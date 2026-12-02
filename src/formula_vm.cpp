@@ -190,12 +190,18 @@ VmResult run(const Program &program, const Variables &initial_variables) {
     VmResult result;
     result.vars = initial_variables;
     std::vector<double> stack;
-    for (const Instruction &ins : program.code) {
+    for (std::size_t pc = 0; pc < program.code.size(); ++pc) {
+        const Instruction &ins = program.code[pc];
         switch (ins.op) {
             case Op::LoadConst:
                 stack.push_back(ins.number);
                 break;
             case Op::LoadVar: {
+                if (ins.name.empty()) {
+                    throw std::runtime_error("invalid bytecode at instruction " +
+                                             std::to_string(pc) +
+                                             ": LoadVar requires a variable name");
+                }
                 auto it = result.vars.find(ins.name);
                 if (it == result.vars.end()) {
                     throw std::runtime_error("undefined variable: " + ins.name);
@@ -204,7 +210,15 @@ VmResult run(const Program &program, const Variables &initial_variables) {
                 break;
             }
             case Op::StoreVar: {
-                if (stack.empty()) throw std::runtime_error("stack underflow");
+                if (ins.name.empty()) {
+                    throw std::runtime_error("invalid bytecode at instruction " +
+                                             std::to_string(pc) +
+                                             ": StoreVar requires a variable name");
+                }
+                if (stack.empty()) {
+                    throw std::runtime_error("stack underflow at instruction " +
+                                             std::to_string(pc));
+                }
                 result.vars[ins.name] = stack.back();
                 stack.pop_back();
                 break;
@@ -213,7 +227,10 @@ VmResult run(const Program &program, const Variables &initial_variables) {
             case Op::Sub:
             case Op::Mul:
             case Op::Div: {
-                if (stack.size() < 2) throw std::runtime_error("stack underflow");
+                if (stack.size() < 2) {
+                    throw std::runtime_error("stack underflow at instruction " +
+                                             std::to_string(pc));
+                }
                 double b = stack.back();
                 stack.pop_back();
                 double a = stack.back();
@@ -230,16 +247,22 @@ VmResult run(const Program &program, const Variables &initial_variables) {
                 break;
             }
             case Op::Print: {
-                if (stack.empty()) throw std::runtime_error("stack underflow");
+                if (stack.empty()) {
+                    throw std::runtime_error("stack underflow at instruction " +
+                                             std::to_string(pc));
+                }
                 result.printed.push_back(stack.back());
                 stack.pop_back();
                 break;
             }
             case Op::Halt:
                 return result;
+            default:
+                throw std::runtime_error("invalid bytecode at instruction " +
+                                         std::to_string(pc) + ": unknown opcode");
         }
     }
-    return result;
+    throw std::runtime_error("invalid bytecode: missing Halt instruction");
 }
 
 VmResult evaluate(const std::string &source) {
